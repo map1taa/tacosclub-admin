@@ -328,6 +328,55 @@
     }
 
     .field textarea { resize: vertical; min-height: 60px; }
+
+    /* Taco tag checkboxes */
+    .tag-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border: 2px solid #111;
+      border-radius: 50px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex: 0 0 auto;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tag-check input { cursor: pointer; }
+    .tag-check:has(input:checked) { background: #111; color: #fff; }
+
+    .taco-photo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .taco-thumb {
+      width: 108px;
+      height: 81px;
+      border: 2px solid #111;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f7f7f7;
+      flex-shrink: 0;
+    }
+
+    .taco-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .taco-thumb .ph { font-size: 0.7rem; color: #999; }
     .field textarea.body-textarea { min-height: 140px; }
 
     /* Floating save bar */
@@ -457,6 +506,9 @@
     <button class="tab-btn" onclick="switchTab('contents')">
       Contents<span class="tab-count" id="count-contents">0</span>
     </button>
+    <button class="tab-btn" onclick="switchTab('tacos')">
+      Tacos<span class="tab-count" id="count-tacos">0</span>
+    </button>
     <button class="tab-btn" onclick="switchTab('links')">
       Links<span class="tab-count" id="count-links">0</span>
     </button>
@@ -479,6 +531,12 @@
     <div class="tab-panel" id="panel-contents">
       <div class="card-list" id="contents-list"></div>
       <button class="btn-add" onclick="addContent()" style="margin-top:16px">+ コンテンツを追加</button>
+    </div>
+
+    <!-- Tacos (種類) -->
+    <div class="tab-panel" id="panel-tacos">
+      <div class="card-list" id="taco-list"></div>
+      <button class="btn-add" onclick="addTaco()" style="margin-top:16px">+ タコスを追加</button>
     </div>
 
     <!-- Links -->
@@ -507,7 +565,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    let data = { members: [], news: [], contents: [], links: [] };
+    let data = { members: [], news: [], contents: [], links: [], tacoTypes: [] };
     let dirty = false;
 
     // ---- Tab switching ----
@@ -523,6 +581,7 @@
       document.getElementById('count-news').textContent = data.news.length;
       document.getElementById('count-contents').textContent = (data.contents || []).length;
       document.getElementById('count-links').textContent = (data.links || []).length;
+      document.getElementById('count-tacos').textContent = (data.tacoTypes || []).length;
     }
 
     function markDirty() {
@@ -539,6 +598,7 @@
       if (!data.contents) data.contents = [];
       if (!data.news) data.news = [];
       if (!data.links) data.links = [];
+      if (!data.tacoTypes) data.tacoTypes = [];
       renderAll();
     }
 
@@ -546,6 +606,7 @@
       renderMembers();
       renderNews();
       renderContents();
+      renderTacos();
       renderLinks();
       updateCounts();
     }
@@ -772,6 +833,152 @@
         updateCounts();
         markDirty();
       }
+    }
+
+    // ---- Tacos (種類) ----
+    const MEATS = ['豚', '牛', '鶏', '魚介', '野菜'];
+    const METHODS = ['焼き', '煮込み', '揚げ', '蒸し', '炒め'];
+    const TORTILLAS = ['コーン', '小麦粉'];
+
+    const asList = v => Array.isArray(v) ? v : (v ? [v] : []);
+
+    function renderTacos() {
+      const list = document.getElementById('taco-list');
+      list.innerHTML = '';
+      data.tacoTypes.forEach((t, i) => {
+        const boxes = (opts, field) => opts.map(o => `
+          <label class="tag-check">
+            <input type="checkbox" ${asList(t[field]).includes(o) ? 'checked' : ''}
+                   onchange="toggleTacoTag(${i}, '${field}', '${o}', this.checked)"> ${o}
+          </label>`).join('');
+        const thumb = t.image
+          ? `<img src="${escHtml(t.image)}" alt="">`
+          : '<span class="ph">画像なし</span>';
+        list.innerHTML += `
+          <div class="edit-card">
+            <div class="card-header">
+              <span class="card-number">TACO #${i + 1}</span>
+              <button class="btn-icon" onclick="deleteTaco(${i})" title="削除">&#10005;</button>
+            </div>
+            <div class="field-group">
+              <div class="field-row">
+                <div class="field">
+                  <label>名前</label>
+                  <input type="text" value="${escHtml(t.name || '')}" placeholder="例: アル・パストール"
+                         oninput="updateTaco(${i}, 'name', this.value)">
+                </div>
+                <div class="field">
+                  <label>地域</label>
+                  <input type="text" value="${escHtml(t.region || '')}" placeholder="例: メキシコシティ"
+                         oninput="updateTaco(${i}, 'region', this.value)">
+                </div>
+              </div>
+              <div class="field">
+                <label>肉・具材</label>
+                <div class="tag-checks">${boxes(MEATS, 'meat')}</div>
+              </div>
+              <div class="field">
+                <label>調理法</label>
+                <div class="tag-checks">${boxes(METHODS, 'methods')}</div>
+              </div>
+              <div class="field">
+                <label>トルティージャ</label>
+                <div class="tag-checks">${boxes(TORTILLAS, 'tortilla')}</div>
+              </div>
+              <div class="field">
+                <label>特徴</label>
+                <textarea oninput="updateTaco(${i}, 'desc', this.value)"
+                          placeholder="どんなタコスか一言で">${escHtml(t.desc || '')}</textarea>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>材料</label>
+                  <textarea class="body-textarea" oninput="updateTaco(${i}, 'ingredients', this.value)"
+                            placeholder="1行ずつ入力">${escHtml(t.ingredients || '')}</textarea>
+                </div>
+                <div class="field">
+                  <label>作り方</label>
+                  <textarea class="body-textarea" oninput="updateTaco(${i}, 'steps', this.value)"
+                            placeholder="1行ずつ入力">${escHtml(t.steps || '')}</textarea>
+                </div>
+              </div>
+              <div class="field">
+                <label>写真</label>
+                <div class="taco-photo-row">
+                  <div class="taco-thumb" onclick="document.getElementById('taco-file-${i}').click()"
+                       title="クリックして画像を選択">${thumb}</div>
+                  <input type="file" id="taco-file-${i}" class="file-input" accept="image/*"
+                         onchange="handleTacoImage(${i}, this)">
+                  ${t.image ? `<button class="btn btn-secondary" onclick="clearTacoImage(${i})">画像を削除</button>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>`;
+      });
+    }
+
+    function updateTaco(i, field, value) {
+      data.tacoTypes[i][field] = value;
+      markDirty();
+    }
+
+    function toggleTacoTag(i, field, val, on) {
+      const t = data.tacoTypes[i];
+      let cur = asList(t[field]);
+      cur = on ? [...cur, val] : cur.filter(v => v !== val);
+      // keep single-value shape for meat when only one is picked
+      t[field] = (field === 'meat' && cur.length === 1) ? cur[0] : cur;
+      markDirty();
+    }
+
+    function addTaco() {
+      const newId = data.tacoTypes.length > 0
+        ? Math.max(...data.tacoTypes.map(t => t.id || 0)) + 1 : 1;
+      data.tacoTypes.push({
+        id: newId, name: '', meat: [], methods: [], tortilla: [],
+        region: '', desc: '', ingredients: '', steps: '', image: ''
+      });
+      renderTacos();
+      updateCounts();
+      markDirty();
+    }
+
+    function deleteTaco(i) {
+      if (confirm(`「${data.tacoTypes[i].name || '新規タコス'}」を削除しますか？`)) {
+        data.tacoTypes.splice(i, 1);
+        renderTacos();
+        updateCounts();
+        markDirty();
+      }
+    }
+
+    function handleTacoImage(index, input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // resize to keep data.json small
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          data.tacoTypes[index].image = canvas.toDataURL('image/jpeg', 0.8);
+          renderTacos();
+          markDirty();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearTacoImage(i) {
+      data.tacoTypes[i].image = '';
+      renderTacos();
+      markDirty();
     }
 
     // ---- Links ----
